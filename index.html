@@ -178,8 +178,15 @@ async function work(action,data){
 
 function signOut(msg){store.set('');token='';S=fresh();if($('dlg').open)$('dlg').close();$('toast').hidden=true;gate(msg,'retry')}
 let gateMode;
-function gate(msg,mode){gateMode=mode;$('load').hidden=true;$('lin').hidden=!mode;$('lin').textContent=mode==='login'?'使用 LINE 登入':'重新檢查';$('lmsg').textContent=msg||'';render()}
-$('lin').onclick=()=>{if(gateMode==='login')liff.login();else location.reload()};
+function gate(msg,mode){gateMode=mode;$('load').hidden=true;$('lin').hidden=!mode;$('lin').textContent=mode==='login'?'使用 LINE 登入':mode==='app'?'回到記帳 APP':'重新檢查';$('lmsg').textContent=msg||'';render()}
+const APP=/LedgerApp\//.test(navigator.userAgent),PEND='ledger-app-login';
+// 從手機 APP 過來登入：記住 APP 給的一次性代碼（10 分鐘內有效）
+const pend={get(){try{const p=JSON.parse(localStorage.getItem(PEND));return p&&p.at>Date.now()-6e5?p.n:''}catch{return ''}},set(n){try{n?localStorage.setItem(PEND,JSON.stringify({n,at:Date.now()})):localStorage.removeItem(PEND)}catch{}}};
+function toApp(n){
+ const a='intent://login?n='+n+'&t='+encodeURIComponent(token)+'#Intent;scheme=ledgerapp;package=io.github.denishsu.ledger;end';
+ pend.set('');history.replaceState(null,'',location.pathname);gate('登入成功，請按按鈕回到 APP。','app');$('lin').onclick=()=>{location.href=a}}
+window.ledgerBack=()=>{if($('dlg').open){$('dlg').close();return true}if(S.user&&S.view!=='list'){S.draft=null;go('list');return true}return false};
+$('lin').onclick=()=>{if(gateMode==='login'&&APP)location.href='ledgerapp://signin';else if(gateMode==='login')liff.login();else location.reload()};
 function render(){
  $('login').hidden=!!S.user;document.querySelector('header').hidden=document.querySelector('main').hidden=!S.user;
  if(!S.user)return;$('who').textContent=S.user;
@@ -259,7 +266,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(D.c)openDlg({k:D.c,b:D.b,m:D.m||null})
 });
 $('add').onclick=()=>{S.draft=blank(S.tab);go('entry');$('amt').focus()};
-$('lout').onclick=async()=>{signOut();gate('登出中…');try{await liff.init({liffId:CONFIG.LIFF_ID});liff.logout();gate('已登出','login')}catch{gate('已登出','retry')}};
+$('lout').onclick=async()=>{signOut();if(APP)return gate('已登出','login');gate('登出中…');try{await liff.init({liffId:CONFIG.LIFF_ID});liff.logout();gate('已登出','login')}catch{gate('已登出','retry')}};
 $('cadd').onclick=()=>openDlg({k:'add'});
 $('cancel').onclick=()=>{if(busy)return;S.draft=null;go('list')};
 $('next').onclick=()=>save(true);$('form').onsubmit=e=>{e.preventDefault();save()};
@@ -272,7 +279,7 @@ $('form').addEventListener('input',e=>{const t=e.target,d=S.draft;
  else if(t.name==='big'){d.b=t.value;d.m=null;$('eCat').textContent='';rMid()}else if(t.name==='mid'){d.m=t.value;$('eCat').textContent=''}
  else if(t.id==='date'){d.date=t.value;$('eDate').textContent=''}else if(t.id==='amt'){d.amt=t.value;$('eAmt').textContent=''}else if(t.id==='memo')d.memo=t.value});
 
-function enter(d){S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=liff.isInClient();if(/[?&]go=add/.test(location.search)){S.draft=blank('out');S.view='entry'}
+function enter(d){const n=!APP&&pend.get();if(n)return toApp(n);S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=!APP&&liff.isInClient();if(/[?&]go=add/.test(location.search)){S.draft=blank('out');S.view='entry'}
  if(location.search)history.replaceState(null,'',location.pathname);render()}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
 let prompt_;
@@ -284,7 +291,14 @@ document.querySelectorAll('.inst').forEach(b=>b.onclick=async()=>{
  else liff.openWindow({url:location.origin+location.pathname,external:true})});
 (async()=>{
  if(typeof CONFIG==='undefined'||/請填/.test(CONFIG.LIFF_ID+CONFIG.API_URL))return gate('尚未設定完成：請先填寫 config.js。');
- if(typeof liff==='undefined')return gate('無法載入 LINE 元件，請確認網路後再試。','retry');
+ if(!APP&&typeof liff==='undefined')return gate('無法載入 LINE 元件，請確認網路後再試。','retry');
+ if(APP){
+  const h=/^#t=(.+)$/.exec(location.hash);
+  if(h){store.set(decodeURIComponent(h[1]));history.replaceState(null,'',location.pathname+location.search)}
+  token=store.get();if(!token)return gate('','login');
+  try{return enter(await run('boot'))}catch(e){if(!e.auth)return gate(e.message,'retry');token='';store.set('');return gate(e.message,'login')}
+ }
+ const q=/[?&]app=(\w{16,64})/.exec(location.search);if(q)pend.set(q[1]);
  const inLine=liff.isInClient();
  if(inLine&&/Android/i.test(navigator.userAgent))inst(true);
  // 在 LINE 以外（已安裝的 APP 或瀏覽器）：先用仍有效的登入，不必每次都經過 LINE
