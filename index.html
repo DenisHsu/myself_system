@@ -187,7 +187,10 @@ dialog::backdrop{background:#0008}
 .iv select{height:48px;width:100%;border:1px solid light-dark(#8d979a,#5d6c6f);border-radius:6px;background:var(--bg);padding:0 8px}
 .iv select.need{border-color:var(--red)}
 #ivAct{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
-#ivKeyBox summary,#ivCsv summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--teal);text-decoration:underline}
+.mb{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--rule);padding:12px 0;margin-top:12px}.mb p{font-size:15px;color:var(--mut)}.mb button{flex:none}
+#ivMail a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:6px;background:var(--btn);color:var(--onbtn);font-weight:700;text-decoration:none}#ivMail #moL p{margin:8px 0}#moC{font-size:24px;letter-spacing:.06em}
+.iv .src{display:inline-block;border:1px solid var(--rule);border-radius:4px;padding:1px 8px;margin-top:6px;color:var(--ink)}.iv .am{margin-top:10px}.iv .am.need{border-color:var(--red)}
+#ivKeyBox summary,#ivCsv summary,#ivMail summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--teal);text-decoration:underline}
 </style>
 <section id="inv" hidden>
  <h2>電子發票</h2><p class="hint" id="ivS"></p><p class="err2" id="ivE" role="alert" hidden></p>
@@ -199,6 +202,13 @@ dialog::backdrop{background:#0008}
   <div class="f"><label for="ivD">從哪一天的發票開始匯入</label><input id="ivD" type="date"></div><p class="err" id="ivKE" role="alert"></p>
   <div class="act"><button class="pri">連接</button><button type="button" data-iv="off" id="ivOff">中斷連接</button></div></form>
   <p class="hint" style="margin-top:12px">金鑰只能讀取發票，不能修改或捐贈。它會存在系統後端，不會再顯示出來。</p></details>
+ <details id="ivMail" class="box"><summary>從信箱找漏掉的發票（Gmail／Outlook）</summary>
+  <p class="hint">每個人連接自己的信箱。只能讀取，不能寄信或刪信；只會存發票號碼、日期、店家和金額，不會存信件內容。</p>
+  <div class="mb"><div><b>Gmail</b><p id="mgS"></p></div><button data-iv="mg" id="mgB">連接 Gmail</button></div>
+  <p id="mgL" hidden><a id="mgA" target="_blank" rel="noopener">前往 Google 授權</a></p>
+  <div class="mb"><div><b>Outlook／Hotmail</b><p id="moS"></p></div><button data-iv="mo" id="moB">連接 Outlook</button></div>
+  <div id="moL" hidden><p>1. 記下這組代碼：<b id="moC" class="num"></b> <button type="button" data-iv="copy">複製</button></p><p>2. 打開微軟登入頁，輸入代碼並同意授權：</p><p><a id="moA" target="_blank" rel="noopener">前往微軟登入</a></p><p>3. 完成後回到這裡：</p><button class="pri" type="button" data-iv="mo2">我已完成授權</button></div>
+ </details>
  <details id="ivCsv" class="box"><summary>改用財政部 CSV 檔匯入</summary><p class="hint" id="ivCsvT">選擇財政部寄來的「消費發票彙整」CSV 檔。重複的發票會自動略過。</p><input type="file" id="ivFile" accept=".csv,text/csv,text/plain" aria-label="選擇 CSV 檔" style="padding:10px"></details>
 </section>
 
@@ -299,7 +309,7 @@ function rMid(){const d=S.draft,B=big(d.b);$('mids').innerHTML=B?chips('mid',B.m
 /* 電子發票 */
 async function loadInv(){
  try{S.inv=await run('invGet');if(S.view==='list')rList();else if(S.view==='inv')rInv();
-  if(S.inv.key&&Date.now()-S.inv.last>216e5){S.inv=await run('invSync');if(S.view==='list')rList();else if(S.view==='inv'&&!ivDirty())rInv()}
+  const O=S.inv.mail?.outlook,H=Date.now()-216e5;if(S.inv.key&&S.inv.last<H||O&&O.last<H&&!O.err){S.inv=await run('invSync');if(S.view==='list')rList();else if(S.view==='inv'&&!ivDirty())rInv()}
  }catch(e){console.error(e)}}
 const ivDirty=()=>$('ivL').contains(document.activeElement)&&document.activeElement.tagName==='SELECT';
 const near=(a,b)=>Math.abs(new Date(a)-new Date(b))<=864e5;
@@ -310,9 +320,10 @@ function ivGuess(v){
  if(!r){const n=norm(v.shop);r=[...S.recs].reverse().find(r=>{const m=norm(r.memo).replace(/（.*$/,'').trim();return r.t==='out'&&m.length>1&&n.includes(m)})}
  const B=r&&big(r.b);
  return S.pick[v.no]=B&&B.on?{c:r.b+'|'+(r.m&&mid(r.b,r.m)?.on?r.m:''),pay:r.pay}:{c:'',pay:''}}
-const ivDup=v=>S.recs.find(r=>r.t==='out'&&r.amt===v.amt&&!r.id.startsWith('i_')&&near(r.date,v.date));
+const ivDup=v=>S.recs.find(r=>r.t==='out'&&v.amt&&r.amt===v.amt&&!r.id.startsWith('i_')&&near(r.date,v.date));
 const ivMemo=v=>(v.shop+(v.items?`（${v.items}）`:'')).slice(0,100);
-const ivOK=v=>{const p=ivGuess(v);return p.c&&p.pay};
+const ivOK=v=>{const p=ivGuess(v);return p.c&&p.pay&&(v.amt||+p.amt>0)};
+const ivSrc=v=>v.src!=='信箱'?'':!S.inv.key?'從信箱找到':new Date(ago(0))-new Date(v.date)>=4*864e5?'只在信箱找到，可能還沒歸戶':'從信箱找到，發票存摺可能還沒更新';
 function rInv(){
  const I=S.inv;if(!I){$('ivS').textContent='載入中…';$('ivAct').hidden=true;return}
  $('ivAct').hidden=false;
@@ -320,27 +331,43 @@ function rInv(){
  $('ivS').textContent=(I.key?`已連接發票存摺，上次檢查：${new Date(I.last).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}。打開系統時會自動檢查新發票。`:'連接「發票存摺」後，載具裡的發票會自動出現在這裡。')+(L.length?` 有 ${L.length} 張待確認。`:'');
  $('ivE').hidden=!I.err;$('ivE').textContent=I.err;
  const Q=k=>document.querySelector(`[data-iv="${k}"]`);
- Q('sync').hidden=!I.key;Q('all').hidden=ok.length<2;Q('all').textContent=`一次記帳 ${ok.length} 張`;$('ivOff').hidden=!I.key;
+ Q('sync').hidden=!I.key&&!I.mail?.outlook;Q('all').hidden=ok.length<2;Q('all').textContent=`一次記帳 ${ok.length} 張`;$('ivOff').hidden=!I.key;
  $('ivKT').textContent=I.key?'更換金鑰或中斷連接':'連接發票存摺';if(!I.key||I.err)$('ivKeyBox').open=true;
  if(!$('ivD').value){const l=S.recs.reduce((m,r)=>r.date>m?r.date:m,ago(30));$('ivD').value=l<ago(0)?l:ago(0)}
  $('ivFile').hidden=APP;if(APP)$('ivCsvT').textContent='APP 裡不能選檔案，請用手機或電腦的瀏覽器打開記帳系統再匯入。';
  const opt=S.cats.filter(c=>c.t==='out'&&c.on).map(c=>{const m=c.mids.filter(m=>m.on);return m.length?`<optgroup label="${esc(c.name)}">${m.map(x=>`<option value="${esc(c.id+'|'+x.id)}">${esc(c.name)} / ${esc(x.name)}</option>`).join('')}</optgroup>`:`<option value="${esc(c.id)}|">${esc(c.name)}</option>`}).join('');
  $('ivL').innerHTML=L.map(v=>{const d=D[v.no],n=esc(v.no),W=new Date(v.date+'T00:00');
-  return `<article class="iv" data-no="${n}"><div class="h"><span>${W.getMonth()+1}/${W.getDate()}　${esc(v.shop)}</span><span class="num out">${nt(v.amt)}</span></div>${v.items?`<p>${esc(v.items)}</p>`:''}${d?`<p class="dup"><b>可能已經記過：</b>${esc(d.date.slice(5).replace('-','/'))} ${esc(big(d.b)?.name||'')}${d.m?' / '+esc(mid(d.b,d.m)?.name):''}${d.memo?'・'+esc(d.memo):''}，金額相同</p>`:''}
-  <div class="pick"><select data-f="c" aria-label="分類"><option value="">選擇分類</option>${opt}</select><select data-f="pay" aria-label="付款方式"><option value="">付款方式</option>${PAYS.map(p=>`<option>${p}</option>`).join('')}</select></div>
+  return `<article class="iv" data-no="${n}"><div class="h"><span>${W.getMonth()+1}/${W.getDate()}　${esc(v.shop)}</span><span class="num out">${v.amt?nt(v.amt):'金額未知'}</span></div>${ivSrc(v)?`<p class="src">${ivSrc(v)}</p>`:''}${v.items?`<p>${esc(v.items)}</p>`:''}${d?`<p class="dup"><b>可能已經記過：</b>${esc(d.date.slice(5).replace('-','/'))} ${esc(big(d.b)?.name||'')}${d.m?' / '+esc(mid(d.b,d.m)?.name):''}${d.memo?'・'+esc(d.memo):''}，金額相同</p>`:''}
+  ${v.amt?'':'<input class="am" data-f="amt" inputmode="numeric" autocomplete="off" placeholder="信件裡讀不到金額，請輸入" aria-label="金額">'}<div class="pick"><select data-f="c" aria-label="分類"><option value="">選擇分類</option>${opt}</select><select data-f="pay" aria-label="付款方式"><option value="">付款方式</option>${PAYS.map(p=>`<option>${p}</option>`).join('')}</select></div>
   <div class="row"><button data-iv="skip" class="${d?'pri':''}">${d?'已記過，略過':'略過'}</button><button data-iv="one" class="${d?'':'pri'}">${d?'仍要記帳':'記帳'}</button></div></article>`}).join('')||(I.key?'<p class="empty">沒有待確認的發票</p>':'');
- for(const a of $('ivL').children){const p=ivGuess(L.find(v=>v.no===a.dataset.no));if(!a.children.length)continue;for(const f of ['c','pay']){const s=a.querySelector(`[data-f=${f}]`);if(s){s.value=p[f];if(s.selectedIndex<0){s.value='';p[f]=''}}}}
+ mailUI();
+ for(const a of $('ivL').children){const p=ivGuess(L.find(v=>v.no===a.dataset.no));if(!a.children.length)continue;const am=a.querySelector('.am');if(am)am.value=p.amt||'';for(const f of ['c','pay']){const s=a.querySelector(`[data-f=${f}]`);if(s){s.value=p[f];if(s.selectedIndex<0){s.value='';p[f]=''}}}}
 }
 $('ivL').addEventListener('change',e=>{const a=e.target.closest('.iv'),f=e.target.dataset.f;if(!f)return;const v=S.inv.list.find(x=>x.no===a.dataset.no);
- S.pick[v.no]={...ivGuess(v),[f]:e.target.value};e.target.classList.remove('need');
+ S.pick[v.no]={...ivGuess(v),[f]:f==='amt'?e.target.value.replace(/[,\s$]/g,''):e.target.value};e.target.classList.remove('need');
  const n=S.inv.list.filter(x=>!ivDup(x)&&ivOK(x)).length,b=document.querySelector('[data-iv=all]');b.hidden=n<2;b.textContent=`一次記帳 ${n} 張`});
+function mailUI(){
+ const m=S.inv.mail||{},st=x=>x?(x.err||`已連接${x.last?'，上次檢查 '+new Date(x.last).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):''}`):'尚未連接';
+ $('mgS').textContent=CONFIG.GMAIL_URL?st(m.gmail)+(m.gmail?'，每天自動檢查':''):'管理員還沒有開放';$('mgB').textContent=m.gmail?'中斷':'連接 Gmail';$('mgB').hidden=!CONFIG.GMAIL_URL;
+ $('moS').textContent=m.ol||m.outlook?st(m.outlook):'管理員還沒有開放';$('moB').textContent=m.outlook?'中斷':'連接 Outlook';$('moB').hidden=!m.ol&&!m.outlook;
+ if(m.outlook)$('moL').hidden=true}
+const ext=e=>{const a=e.currentTarget;if(typeof liff!=='undefined'&&liff.isInClient()){e.preventDefault();liff.openWindow({url:a.href,external:true})}};
+$('mgA').onclick=ext;$('moA').onclick=ext;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.user&&S.view==='inv'&&!busy&&!ivDirty()&&!$('mgL').hidden)run('invGet').then(v=>{S.inv=v;if(v.mail?.gmail?.last)$('mgL').hidden=true;rInv()}).catch(()=>{})});
+async function mailClick(k){
+ const m=S.inv.mail||{},go=async(a,t)=>{const r=await work(a,{});if(r?.v){S.inv=r.v;rInv();if(t)toast(t)}};
+ if(k==='mg'){if(m.gmail)return go('mailGmailOff','已中斷 Gmail');const r=await work('mailCode',{});if(r?.v){$('mgA').href=CONFIG.GMAIL_URL+'?k='+encodeURIComponent(r.v.k);$('mgL').hidden=false;$('mgA').focus();toast('請在 15 分鐘內完成授權')}}
+ else if(k==='mo'){if(m.outlook)return go('olOff','已中斷 Outlook');const r=await work('olStart',{});if(r?.v){$('moC').textContent=r.v.code;$('moA').href=r.v.url;$('moL').hidden=false}}
+ else if(k==='copy')navigator.clipboard?.writeText($('moC').textContent).then(()=>toast('已複製代碼')).catch(()=>toast('請手動輸入代碼'));
+ else if(k==='mo2'){toast('正在檢查信箱，可能要等一下…');const n=S.inv.list.length,r=await work('olPoll',{});if(!r||r.e)return;if(r.v.wait)return toast('微軟那邊還沒完成授權，完成後再按一次。');S.inv=r.v;$('moL').hidden=true;rInv();toast(r.v.mail.outlook?.err||`已連接 Outlook，新增 ${r.v.list.length-n} 張發票`)}}
 async function ivClick(k,b){
- const I=S.inv,v=I.list.find(x=>x.no===b.closest('.iv')?.dataset.no),item=v=>{const [B,m]=ivGuess(v).c.split('|');return {no:v.no,b:B,m:m||null,pay:ivGuess(v).pay,memo:ivMemo(v)}};
+ if(/^(mg|mo|mo2|copy)$/.test(k))return mailClick(k);
+ const I=S.inv,v=I.list.find(x=>x.no===b.closest('.iv')?.dataset.no),item=v=>{const [B,m]=ivGuess(v).c.split('|');return {no:v.no,b:B,m:m||null,pay:ivGuess(v).pay,memo:ivMemo(v),amt:v.amt||+ivGuess(v).amt}};
  if(k==='sync'||k==='off'){if(k==='sync')toast('正在檢查發票…');const r=await work(k==='sync'?'invSync':'invKeyDel',{force:true});if(r?.v){const o=I.list.length;S.inv=r.v;rInv();toast(k==='off'?'已中斷連接':r.v.err?r.v.err:r.v.list.length>o?`新增 ${r.v.list.length-o} 張發票`:'沒有新的發票')}return}
  if(k==='skip'){const r=await work('invSkip',{nos:[v.no]});if(!r||r.e)return;I.list=I.list.filter(x=>x!==v);rInv();
   toast('已略過 '+v.shop,async()=>{const u=await work('invSkip',{nos:[v.no],undo:true});if(u&&!u.e){I.list.push(v);rInv();toast('已復原')}});return}
  let L;
- if(k==='one'){const p=ivGuess(v),a=b.closest('.iv');for(const f of ['c','pay'])a.querySelector(`[data-f=${f}]`).classList.toggle('need',!p[f]);if(!p.c||!p.pay)return toast('請先選擇'+(p.c?'付款方式':'分類'));L=[v]}
+ if(k==='one'){const p=ivGuess(v),a=b.closest('.iv');for(const f of ['c','pay'])a.querySelector(`[data-f=${f}]`).classList.toggle('need',!p[f]);const am=a.querySelector('.am');if(am&&!(Number.isInteger(+p.amt)&&+p.amt>0)){am.classList.add('need');am.focus();return toast('請輸入金額')}if(!p.c||!p.pay)return toast('請先選擇'+(p.c?'付款方式':'分類'));L=[v]}
  else L=I.list.filter(x=>!ivDup(x)&&ivOK(x)).slice(0,200);
  const r=await work('invDone',{list:L.map(item)});if(!r||r.e)return;
  r.v.recs.forEach(put);const done=new Set(r.v.nos);L.forEach(x=>{if(done.has(x.no))I.shops[x.shop]='i_'+x.no});I.list=I.list.filter(x=>!done.has(x.no));
