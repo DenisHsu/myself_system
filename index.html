@@ -53,11 +53,11 @@ nav button[aria-current=page]{background:#fff;color:#0b4a4f;font-weight:700}
 .mon button{background:none;border-color:#fff6;color:#fff;width:44px;padding:0;font-size:20px}
 .sum dl{margin:0}.sum dt{font-size:14px;color:#d3e6e7}.sum dd{margin:0;font-size:24px;font-weight:700;line-height:1.25}
 .me button{flex:none}#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:600px){#who{max-width:84px}nav{width:100%;order:3}nav button{flex:1;padding:0 6px}.sum{gap:16px 0;justify-content:space-between}.mon{width:100%}.sum dd{font-size:20px}}
+@media(max-width:600px){#who{max-width:84px}nav{width:100%;order:3}nav button{flex:1 0 auto;padding:0 5px}.sum{gap:16px 0;justify-content:space-between}.mon{width:100%}.sum dd{font-size:20px}}
 </style>
 <header hidden>
  <div class="wrap top"><h1>記帳系統</h1>
-  <nav aria-label="主選單"><button data-view="list">列表</button><button data-view="entry">記一筆</button><button data-view="cats">分類管理</button></nav><div class="me"><button class="inst" hidden>安裝 APP</button><span id="who"></span><button id="lout">登出</button></div></div>
+  <nav aria-label="主選單"><button data-view="list">列表</button><button data-view="entry">記一筆</button><button data-view="chart">圖表</button><button data-view="cats">分類管理</button></nav><div class="me"><button class="inst" hidden>安裝 APP</button><span id="who"></span><button id="lout">登出</button></div></div>
  <div class="wrap sum" id="sum">
   <div class="mon"><button data-mon="-1" aria-label="上個月">‹</button><b id="mon" class="num"></b><button data-mon="1" aria-label="下個月">›</button></div>
   <dl><dt>支出</dt><dd class="num" id="sOut"></dd></dl><dl><dt>收入</dt><dd class="num" id="sIn"></dd></dl><dl><dt>結餘</dt><dd class="num" id="sBal"></dd></dl>
@@ -69,7 +69,11 @@ main{padding-block:20px 72px}
 .note{font-size:14px;color:var(--mut);margin-bottom:12px}
 .bar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:20px}.bar .seg{flex:1}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:48px;align-items:start}
-.day{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);padding:18px 0 6px;border-bottom:1px solid var(--rule)}
+.day{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:700;background:var(--soft);padding:10px 12px;margin-top:20px;border-radius:6px}
+.day .d{font-size:19px}.day .num{font-size:15px}
+.find{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.find label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.find .fd{flex:0 1 180px}.find .fq{flex:1 1 220px}.find input{color:var(--ink);font-size:16px}.find button{align-self:end;height:48px}
+#found{font-weight:700;margin:14px 0 0}
 .rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:12px 4px;background:none}
 .rec:hover{background:var(--soft)}
 .rec b{font-weight:500}.rec small{font-size:14px;color:var(--mut);grid-column:1;overflow-wrap:anywhere}
@@ -84,12 +88,14 @@ aside h3{font-size:16px;margin-bottom:8px;padding-top:18px}
 .pays button[aria-pressed=true]{background:var(--soft);border-color:var(--teal);font-weight:700}
 .empty{padding:48px 0;text-align:center;color:var(--mut)}
 @media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr);gap:20px}}
-@media(max-width:600px){.bar>.pri{width:100%}.bar .seg{flex:1 0 100%}.bar .seg button{flex:1}}
+@media(max-width:600px){.bar>.pri{width:100%}.bar .seg{flex:1 0 100%}.bar .seg button{flex:1}.find .fd{flex:0 0 152px;order:1}.find .fd input{padding:0 8px}.find .fq{flex:1 1 150px}.find button{order:2;flex:1 0 100%;height:44px}}
 </style>
 <main class="wrap" hidden>
 <section id="list">
  <div class="bar"><div class="seg" id="tabs"><button data-tab="out">支出</button><button data-tab="in">收入</button></div><button class="pri" id="add"></button></div>
+ <form class="find" id="find" role="search"><label class="fd">日期<input type="date" id="qd"></label><label class="fq">搜尋分類或備註<input type="search" id="q" autocomplete="off" enterkeyhint="search" maxlength="40" placeholder="例如：加油"></label><button type="button" id="qx" hidden>清除搜尋</button></form>
  <div class="pays" id="pays" role="group" aria-label="依付款方式篩選"></div>
+ <p id="found" role="status" hidden></p>
  <div class="cols"><div id="recs"></div><aside><h3 id="brkT"></h3><div id="brk"></div></aside></div>
 </section>
 
@@ -120,6 +126,40 @@ fieldset{border:0;margin:0;padding:0}
  <div class="f"><label for="memo">備註</label><input id="memo" autocomplete="off" maxlength="100" placeholder="可不填"></div>
  <div class="act"><button class="pri" id="save">儲存</button><button type="button" id="next">儲存並再記一筆</button><button type="button" id="cancel">取消</button><button type="button" class="del" id="del">刪除</button></div>
 </form></section>
+
+<style>
+#chart{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef);--c0:light-dark(#8b9598,#75858a)}
+#chart h2{font-size:22px;margin-top:8px}.sub{color:var(--mut);font-size:15px;margin:4px 0 12px}
+.pie{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px 48px;align-items:center}
+.pie svg{width:100%;max-width:300px;margin:auto;display:block}
+.pie path{stroke:var(--bg);stroke-width:2;cursor:pointer}.dim{opacity:.28}
+.pie text{text-anchor:middle;fill:var(--ink)}
+.leg{display:grid;grid-template-columns:14px minmax(0,1fr) auto 52px;gap:4px 10px;align-items:center;width:100%;border:1px solid transparent;border-bottom-color:var(--rule);border-radius:0;background:none;text-align:left;padding:6px 8px}
+.leg[aria-pressed=true]{background:var(--soft);border-color:var(--teal);border-radius:6px;font-weight:700}
+.leg i,.key i{width:14px;height:14px;border-radius:3px;display:block;flex:none}.leg .pc{text-align:right;color:var(--mut)}
+.subs{padding:4px 8px 10px 32px;font-size:15px}.subs div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.lineH{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;margin-top:44px}.lineH>div:first-child{flex:1 1 240px}.lineH .sub{margin-bottom:0}
+.tog{display:flex;gap:8px}.tog button[aria-pressed=true]{background:var(--soft);border-color:var(--teal);font-weight:700}
+.key{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.key button{display:flex;align-items:center;gap:8px;font-size:15px;padding:0 12px}.key button[aria-pressed=true]{background:var(--soft);border-color:var(--teal);font-weight:700}
+.plot{position:relative;touch-action:pan-y}.plot svg{display:block;width:100%;height:300px}
+.plot text{fill:var(--mut);font-size:13px}.grid{stroke:var(--rule)}
+#tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;font-size:14px;box-shadow:0 4px 14px #0003;min-width:150px}
+#tip b{display:block}#tip div{display:flex;align-items:center;gap:8px}#tip i{width:10px;height:10px;border-radius:2px}#tip .num{margin-left:auto;padding-left:12px}
+#chart details{margin-top:16px}#chart summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--teal);text-decoration:underline}
+#chart table{border-collapse:collapse;font-size:15px}#chart td,#chart th{padding:8px 12px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}#chart th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+@media(max-width:700px){.pie{grid-template-columns:minmax(0,1fr)}.pie svg{max-width:260px}}
+</style>
+<section id="chart" hidden>
+ <div class="bar"><div class="seg" id="gtabs"><button data-gtab="out">支出</button><button data-gtab="in">收入</button></div></div>
+ <div id="gbody"><h2 id="pT"></h2><p class="sub">點分類可以看中類別，下方線型圖也會只顯示該分類</p>
+ <div class="pie"><svg id="pie" viewBox="0 0 300 300" role="img"></svg><div id="leg"></div></div></div>
+ <p class="empty" id="gnone" hidden></p>
+ <div class="lineH"><div><h2 id="lT"></h2><p class="sub" id="lS"></p></div><div class="tog" id="tog"><button data-span="m">每月</button><button data-span="d">每日</button></div></div>
+ <div class="key" id="key"></div>
+ <div class="plot" id="plot"><svg id="line" role="img" aria-label="各分類金額的線型圖"></svg><div id="tip" hidden></div></div>
+ <details><summary>看數字表格</summary><div class="scroll" id="tbl"></div></details>
+</section>
 
 <style>
 .big{border-top:1px solid var(--rule);display:grid;grid-template-columns:260px minmax(0,1fr);gap:8px 32px;padding:18px 0}
@@ -157,7 +197,7 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
 const nt=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US'),name={out:'支出',in:'收入'},PAYS=['現金','帳戶','信用卡'];
 const KEY='ledger-token',store={get(){try{return localStorage.getItem(KEY)||''}catch{return ''}},set(v){try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY)}catch{}}};
-const fresh=()=>({view:'list',tab:'out',ctab:'out',mon:ago(0).slice(0,7),filt:null,pay:null,cats:[],recs:[],draft:null,user:null});
+const fresh=()=>({view:'list',tab:'out',ctab:'out',mon:ago(0).slice(0,7),filt:null,pay:null,q:'',qd:'',sel:null,span:'m',cats:[],recs:[],draft:null,user:null});
 let S=fresh(),token='',busy=false,undo,tt,dlgOp;
 const newId=()=>'r_'+Date.now().toString(36)+Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>x.toString(16).padStart(2,'0')).join('');
 const big=i=>S.cats.find(c=>c.id===i),mid=(b,i)=>big(b)?.mids.find(m=>m.id===i);
@@ -185,25 +225,35 @@ const pend={get(){try{const p=JSON.parse(localStorage.getItem(PEND));return p&&p
 function toApp(n){
  const a='intent://login?n='+n+'&t='+encodeURIComponent(token)+'#Intent;scheme=ledgerapp;package=io.github.denishsu.ledger;end';
  pend.set('');history.replaceState(null,'',location.pathname);gate('登入成功，請按按鈕回到 APP。','app');$('lin').onclick=()=>{location.href=a}}
-window.ledgerBack=()=>{if($('dlg').open){$('dlg').close();return true}if(S.user&&S.view!=='list'){S.draft=null;go('list');return true}return false};
+window.ledgerBack=()=>{if($('dlg').open){$('dlg').close();return true}if(S.user&&S.view==='list'&&(S.q||S.qd)){S.q=S.qd='';rList();return true}if(S.user&&S.view!=='list'){S.draft=null;go('list');return true}return false};
 $('lin').onclick=()=>{if(gateMode==='login'&&APP)location.href='ledgerapp://signin';else if(gateMode==='login')liff.login();else location.reload()};
 function render(){
  $('login').hidden=!!S.user;document.querySelector('header').hidden=document.querySelector('main').hidden=!S.user;
  if(!S.user)return;$('who').textContent=S.user;
- for(const v of ['list','entry','cats'])$(v).hidden=S.view!==v;
+ for(const v of ['list','entry','chart','cats'])$(v).hidden=S.view!==v;
  document.querySelectorAll('nav button').forEach(b=>b.dataset.view===S.view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- $('sum').hidden=S.view!=='list';
- ({list:rList,entry:rEntry,cats:rCats})[S.view]();
+ $('sum').hidden=S.view!=='list'&&S.view!=='chart';
+ ({list:rList,entry:rEntry,chart:rChart,cats:rCats})[S.view]();
 }
-function rList(){
+const norm=s=>String(s||'').normalize('NFKC').toLowerCase(),RX=c=>c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// 模糊搜尋：以空白分開的每個詞都要符合；字與字中間最多可隔 3 個字，例如「機油」找得到「機車加油」
+function finder(q){
+ const T=norm(q).split(/\s+/).filter(Boolean).map(t=>new RegExp([...t].map(RX).join('.{0,3}'),'u'));
+ return r=>{const F=[norm(big(r.b)?.name),norm(mid(r.b,r.m)?.name),norm(r.memo)];F.push(F[0]+F[1]);return T.every(t=>F.some(f=>t.test(f)))}}
+function rSum(){
  const M=S.recs.filter(r=>r.date.startsWith(S.mon)),tot=t=>M.reduce((s,r)=>s+(r.t===t?r.amt:0),0),[y,m]=S.mon.split('-');
- $('mon').textContent=y+' 年 '+ +m+' 月';$('sOut').textContent=nt(tot('out'));$('sIn').textContent=nt(tot('in'));$('sBal').textContent=nt(tot('in')-tot('out'));
+ $('mon').textContent=y+' 年 '+ +m+' 月';$('sOut').textContent=nt(tot('out'));$('sIn').textContent=nt(tot('in'));$('sBal').textContent=nt(tot('in')-tot('out'));return M}
+function rList(){
+ const M=rSum(),on=!!(S.q.trim()||S.qd),hit=finder(S.q),pool=on?S.recs.filter(r=>(!S.qd||r.date===S.qd)&&hit(r)):M;
+ $('q').value!==S.q&&($('q').value=S.q);$('qd').value=S.qd;$('qx').hidden=!on;
+ for(const b of $('tabs').children)b.textContent=name[b.dataset.tab]+(on?`（${pool.filter(r=>r.t===b.dataset.tab).length}）`:'');
  press('tabs','tab',S.tab);$('add').textContent='新增'+name[S.tab];
- const mine=M.filter(r=>r.t===S.tab),sum=L=>L.reduce((s,r)=>s+r.amt,0);
+ const mine=pool.filter(r=>r.t===S.tab),sum=L=>L.reduce((s,r)=>s+r.amt,0);
  $('pays').innerHTML=mine.length?[null,...PAYS].map(p=>`<button data-pay="${p||''}" aria-pressed="${S.pay===p}">${p||'全部'}<b class="num">${nt(sum(p?mine.filter(r=>r.pay===p):mine))}</b></button>`).join(''):'';
  const all=mine.filter(r=>!S.pay||r.pay===S.pay),R=all.filter(r=>!S.filt||r.b===S.filt).reverse().sort((a,b)=>b.date.localeCompare(a.date)),days=[...new Set(R.map(r=>r.date))];
+ $('found').hidden=!on;$('found').textContent=on?`${S.qd?'':'所有月份：'}找到 ${R.length} 筆，共 ${nt(sum(R))}`:'';
  $('recs').innerHTML=days.map(d=>{const L=R.filter(r=>r.date===d),D=new Date(d+'T00:00');
-  return `<div class="day"><span>${D.getMonth()+1}/${D.getDate()}（${'日一二三四五六'[D.getDay()]}）${d===ago(0)?'今天':''}</span><span class="num">小計 ${nt(L.reduce((s,r)=>s+r.amt,0))}</span></div>`+L.map(r=>`<button class="rec" data-rec="${esc(r.id)}"><b>${esc(big(r.b)?.name||'未分類')}${r.m?' / '+esc(mid(r.b,r.m)?.name):''}</b><span class="num ${r.t}">${nt(r.amt)}</span>${r.pay||r.memo?`<small>${esc([r.pay,r.memo].filter(Boolean).join('・'))}</small>`:''}</button>`).join('')}).join('')||`<p class="empty">這個月${S.pay?'沒有符合的':'還沒有'}${name[S.tab]}紀錄</p>`;
+  return `<div class="day"><span class="d">${on||D.getFullYear()!==new Date().getFullYear()?D.getFullYear()+'/':''}${D.getMonth()+1}/${D.getDate()}（${'日一二三四五六'[D.getDay()]}）${d===ago(0)?' 今天':''}</span><span class="num">小計 ${nt(L.reduce((s,r)=>s+r.amt,0))}</span></div>`+L.map(r=>`<button class="rec" data-rec="${esc(r.id)}"><b>${esc(big(r.b)?.name||'未分類')}${r.m?' / '+esc(mid(r.b,r.m)?.name):''}</b><span class="num ${r.t}">${nt(r.amt)}</span>${r.pay||r.memo?`<small>${esc([r.pay,r.memo].filter(Boolean).join('・'))}</small>`:''}</button>`).join('')}).join('')||`<p class="empty">${on?'':'這個月'}${on||S.pay?'沒有符合的':'還沒有'}${name[S.tab]}紀錄</p>`;
  const T=sum(all),B={};all.forEach(r=>B[r.b]=(B[r.b]||0)+r.amt);
  $('brkT').textContent=T?name[S.tab]+'分類（點選可篩選）':'';
  $('brk').innerHTML=Object.entries(B).sort((a,b)=>b[1]-a[1]).map(([b,a])=>`<button class="brk" data-filt="${esc(b)}" aria-pressed="${S.filt===b}"><span>${esc(big(b)?.name||'未分類')}<b class="num">${nt(a)}</b></span><i><i style="width:${a/T*100}%"></i></i></button>`).join('');
@@ -220,6 +270,63 @@ function rEntry(){
 const chips=(n,L,sel)=>L.map(c=>`<label><input type="radio" name="${n}" value="${esc(c.id)}" ${c.id===sel?'checked':''}><span>${esc(c.name)}${c.on?'':'（已停用）'}</span></label>`).join('');
 function rBig(){const d=S.draft,L=S.cats.filter(c=>c.t===d.t&&(c.on||c.id===d.b));$('bigs').innerHTML=chips('big',L,d.b)||'<p class="hint">沒有可用的分類，請先到分類管理新增。</p>';rMid()}
 function rMid(){const d=S.draft,B=big(d.b);$('mids').innerHTML=B?chips('mid',B.mids.filter(m=>m.on||m.id===d.m),d.m)||'<p class="hint">這個大類別沒有中類別，可直接儲存。</p>':'<p class="hint">請先選擇大類別</p>'}
+/* 圖表：顏色依「所有紀錄的總額」固定分配給前 7 個大類別，換月份也不會變色；其餘合併成「其餘分類」 */
+let LN=null;
+function rChart(){
+ const M=rSum().filter(r=>r.t===S.tab),A=S.recs.filter(r=>r.t===S.tab),by={},[Y,Mo]=S.mon.split('-').map(Number);
+ A.forEach(r=>by[r.b]=(by[r.b]||0)+r.amt);
+ const rank=Object.keys(by).sort((a,b)=>by[b]-by[a]),top=rank.slice(0,rank.length>8?7:8).slice(0,7),rest=rank.slice(top.length);
+ const keyOf=r=>top.includes(r.b)?r.b:'rest',col=k=>`var(--c${top.indexOf(k)+1})`,nm=k=>k==='rest'?(rest.length===1?big(rest[0])?.name||'未分類':'其餘分類'):big(k)?.name||'未分類';
+ const keys=[...top,...rest.length?['rest']:[]],sum=L=>L.reduce((s,r)=>s+r.amt,0);
+ if(S.sel&&!keys.includes(S.sel))S.sel=null;
+ press('gtabs','gtab',S.tab);press('tog','span',S.span);
+ // 圓餅圖
+ const T=sum(M),P=keys.map(k=>({k,a:sum(M.filter(r=>keyOf(r)===k))})).filter(p=>p.a).sort((a,b)=>b.a-a.a),pc=a=>{const v=a/T*100;return v&&v<1?'<1%':Math.round(v)+'%'};
+ $('gbody').hidden=!T;$('gnone').hidden=!!T;$('gnone').textContent=`${Y} 年 ${Mo} 月還沒有${name[S.tab]}紀錄`;
+ $('pT').textContent=`${Mo} 月${name[S.tab]}分類占比`;
+ const cur=P.find(p=>p.k===S.sel),xy=(f,R)=>{const g=f*2*Math.PI-Math.PI/2;return (150+R*Math.cos(g)).toFixed(2)+' '+(150+R*Math.sin(g)).toFixed(2)};
+ let f=0;
+ $('pie').innerHTML=P.map(p=>{const a=f,b=Math.min(f+=p.a/T,a+.99999),L=b-a>.5?1:0;
+  return `<path data-slice="${esc(p.k)}" class="${cur&&cur!==p?'dim':''}" fill="${col(p.k)}" d="M${xy(a,142)}A142 142 0 ${L} 1 ${xy(b,142)}L${xy(b,84)}A84 84 0 ${L} 0 ${xy(a,84)}Z"><title>${esc(nm(p.k))} ${nt(p.a)}（${pc(p.a)}）</title></path>`}).join('')
+  +`<text x="150" y="${cur?132:142}" font-size="17">${esc(cur?nm(cur.k):name[S.tab]+'合計')}</text><text x="150" y="${cur?162:172}" font-size="26" font-weight="700">${nt(cur?cur.a:T)}</text>${cur?`<text x="150" y="188" font-size="17">${pc(cur.a)}</text>`:''}`;
+ $('pie').setAttribute('aria-label',P.map(p=>nm(p.k)+' '+pc(p.a)).join('、'));
+ $('leg').innerHTML=P.map(p=>{let h=`<button class="leg" data-sel="${esc(p.k)}" aria-pressed="${p===cur}"><i style="background:${col(p.k)}"></i><span>${esc(nm(p.k))}</span><span class="num">${nt(p.a)}</span><span class="num pc">${pc(p.a)}</span></button>`;
+  if(p===cur){const m={};M.filter(r=>keyOf(r)===p.k).forEach(r=>{const n=p.k==='rest'?big(r.b)?.name||'未分類':r.m?mid(r.b,r.m)?.name:'未選中類別';m[n]=(m[n]||0)+r.amt});h+=`<div class="subs">${Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([n,a])=>`<div><span>${esc(n)}</span><span class="num">${nt(a)}</span></div>`).join('')}</div>`}
+  return h}).join('');
+ // 線型圖
+ let X;
+ if(S.span==='d'){const n=S.mon===ago(0).slice(0,7)?new Date().getDate():new Date(Y,Mo,0).getDate();X=Array.from({length:n},(_,i)=>({id:S.mon+'-'+String(i+1).padStart(2,'0'),t:Mo+'/'+(i+1)}))}
+ else{const first=A.reduce((m,r)=>r.date<m?r.date:m,'9999').slice(0,7);X=[];for(let i=11;i>=0;i--){const id=iso(new Date(Y,Mo-1-i,1)).slice(0,7);if(id>=first||!i)X.push({id,t:+id.slice(5)+' 月',y:id.slice(0,4)})}}
+ const len=S.span==='d'?10:7,ix=Object.fromEntries(X.map((x,i)=>[x.id,i])),LS=keys.map(k=>({k,v:X.map(()=>0)}));
+ A.forEach(r=>{const i=ix[r.date.slice(0,len)];if(i!==undefined)LS.find(l=>l.k===keyOf(r)).v[i]+=r.amt});
+ const live=LS.filter(l=>l.v.some(Boolean)),show=S.sel?live.filter(l=>l.k===S.sel):live;
+ $('lT').textContent=S.span==='d'?`${Mo} 月每日${name[S.tab]}`:`每月${name[S.tab]}趨勢`;
+ $('lS').textContent=S.sel?`只顯示「${nm(S.sel)}」，再點一次可取消`:'點分類可以單獨看，點圖上的位置可以看金額';
+ $('key').innerHTML=live.map(l=>`<button data-sel="${esc(l.k)}" aria-pressed="${S.sel===l.k}"><i style="background:${col(l.k)}"></i>${esc(nm(l.k))}</button>`).join('');
+ $('tbl').innerHTML=`<table><tr><th>分類</th>${X.map(x=>`<th>${x.t}</th>`).join('')}</tr>${show.map(l=>`<tr><th>${esc(nm(l.k))}</th>${l.v.map(v=>`<td class="num">${v?nt(v):'－'}</td>`).join('')}</tr>`).join('')}</table>`;
+ LN={X,L:show.map(l=>({c:col(l.k),n:nm(l.k),v:l.v}))};$('tip').hidden=true;drawLine();
+}
+function drawLine(at=-1){
+ if(!LN||S.view!=='chart')return;
+ const W=$('line').clientWidth,H=300,l=58,rr=16,t=12,b=30,{X,L}=LN,mx=Math.max(1,...L.flatMap(s=>s.v)),raw=mx/4,p=10**Math.floor(Math.log10(raw)),st=Math.max(1,[1,2,2.5,5,10].find(k=>k*p>=raw)*p),n=Math.ceil(mx/st),
+  x=i=>X.length<2?(l+W-rr)/2:l+i*(W-l-rr)/(X.length-1),y=v=>H-b-v/(n*st)*(H-t-b),ev=Math.ceil(X.length/Math.max(2,Math.floor((W-l-rr)/(S.span==="d"?56:44))));
+ if(!W)return;$('line').setAttribute('viewBox',`0 0 ${W} ${H}`);
+ let h='';for(let i=0;i<=n;i++)h+=`<path class="grid" d="M${l} ${y(i*st)}H${W-rr}"/><text x="${l-8}" y="${y(i*st)+4}" text-anchor="end">${(i*st).toLocaleString('en-US')}</text>`;
+ X.forEach((q,i)=>{if((X.length-1-i)%ev===0)h+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${q.t}</text>`});
+ if(at>=0)h+=`<path d="M${x(at)} ${t}V${H-b}" stroke="var(--mut)"/>`;
+ L.forEach(s=>{h+=`<path d="M${s.v.map((v,i)=>x(i).toFixed(1)+' '+y(v).toFixed(1)).join('L')}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s.v.forEach((v,i)=>{if(X.length<=12||i===at)h+=`<circle cx="${x(i)}" cy="${y(v)}" r="${i===at?6:4.5}" fill="${s.c}" stroke="var(--bg)" stroke-width="2"/>`})});
+ $('line').innerHTML=h;LN.x=x;
+}
+function tipAt(e){
+ if(!LN?.x||!LN.L.length)return;const R=$('line').getBoundingClientRect(),px=e.clientX-R.left;let i=0;LN.X.forEach((_,j)=>{if(Math.abs(LN.x(j)-px)<Math.abs(LN.x(i)-px))i=j});
+ drawLine(i);const rows=LN.L.map(s=>[s,s.v[i]]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1]),q=LN.X[i],T=$('tip');
+ T.innerHTML=`<b>${q.y?q.y+' 年 ':''}${q.t}　${nt(rows.reduce((s,a)=>s+a[1],0))}</b>`+rows.map(([s,v])=>`<div><i style="background:${s.c}"></i>${esc(s.n)}<span class="num">${nt(v)}</span></div>`).join('');
+ T.hidden=false;const w=T.offsetWidth,X=LN.x(i);T.style.left=Math.max(0,Math.min(R.width-w,X+14+w>R.width?X-14-w:X+14))+'px'}
+$('plot').addEventListener('pointermove',tipAt);$('plot').addEventListener('pointerdown',tipAt);
+$('plot').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){$('tip').hidden=true;drawLine()}});
+$('pie').addEventListener('click',e=>{const k=e.target.dataset?.slice;if(k){S.sel=S.sel===k?null:k;rChart()}});
+const lineRO=new ResizeObserver(()=>{$('tip').hidden=true;drawLine()});lineRO.observe($('line'));
 function rCats(){
  press('ctabs','ctab',S.ctab);
  $('clist').innerHTML=S.cats.filter(c=>c.t===S.ctab).map(c=>`<div class="big ${c.on?'':'off'}"><div><h3>${esc(c.name)}</h3>${c.on?'':'<span class="tag" style="margin:0">已停用</span>'}<div class="row"><button class="lnk" data-c="edit" data-b="${esc(c.id)}">修改</button><button class="lnk" data-c="tog" data-b="${esc(c.id)}">${c.on?'停用':'啟用'}</button><button class="lnk" data-c="add" data-b="${esc(c.id)}">新增中類別</button></div></div><div>${c.mids.map(m=>`<div class="mid ${m.on?'':'off'}"><span>${esc(m.name)}</span>${m.on?'':'<em class="tag" style="font-style:normal">已停用</em>'}<button class="lnk" data-c="edit" data-b="${esc(c.id)}" data-m="${esc(m.id)}" aria-label="修改${esc(m.name)}">修改</button><button class="lnk" data-c="tog" data-b="${esc(c.id)}" data-m="${esc(m.id)}" aria-label="${m.on?'停用':'啟用'}${esc(m.name)}">${m.on?'停用':'啟用'}</button></div>`).join('')||'<p class="hint">尚無中類別</p>'}</div></div>`).join('');
@@ -236,7 +343,7 @@ async function save(again){
  $('eCat').textContent=!B?'請選擇分類':!d.m&&B.mids.some(m=>m.on)?'請選擇中類別':'';
  if($('eDate').textContent||$('eAmt').textContent||$('ePay').textContent||$('eCat').textContent){($('eDate').textContent?$('date'):$('eAmt').textContent?$('amt'):$('ePay').textContent?$('payC').querySelector('input'):$('bigs').querySelector('input'))?.focus();return}
  const r=await work('recSave',{...d,amt:a,memo:d.memo.trim()});if(!r||r.e)return;
- put(r.v);S.tab=r.v.t;S.mon=r.v.date.slice(0,7);S.filt=S.pay=null;S.draft=again?{...blank(r.v.t),date:r.v.date,pay:r.v.pay}:null;
+ put(r.v);S.tab=r.v.t;S.mon=r.v.date.slice(0,7);S.filt=S.pay=null;if(d.isNew)S.q=S.qd='';S.draft=again?{...blank(r.v.t),date:r.v.date,pay:r.v.pay}:null;
  go(again?'entry':'list');if(again)$('amt').focus();toast('已儲存'+name[r.v.t]+' '+nt(r.v.amt));
 }
 function openDlg(op){dlgOp=op;const {b,m,k}=op,B=b&&big(b);
@@ -254,7 +361,10 @@ $('dX').onclick=()=>$('dlg').close();
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||busy)return;const D=b.dataset;
  if(D.view){if(D.view==='entry'&&(S.view!=='entry'||!S.draft?.isNew))S.draft=blank(S.tab);go(D.view)}
  else if(D.tab){S.tab=D.tab;S.filt=S.pay=null;rList()}
- else if(D.mon){const [y,m]=S.mon.split('-');S.mon=iso(new Date(+y,+m-1+ +D.mon,1)).slice(0,7);S.filt=null;rList()}
+ else if(D.mon){const [y,m]=S.mon.split('-');S.mon=iso(new Date(+y,+m-1+ +D.mon,1)).slice(0,7);S.filt=null;S.view==='chart'?rChart():(S.q=S.qd='',rList())}
+ else if(D.gtab){S.tab=D.gtab;S.sel=S.filt=S.pay=null;rChart()}
+ else if(D.sel){S.sel=S.sel===D.sel?null:D.sel;const box=b.parentNode.id;rChart();document.querySelector(`#${box} [data-sel="${D.sel}"]`)?.focus()}
+ else if(D.span){S.span=D.span;rChart()}
  else if(D.pay!==undefined){S.pay=D.pay||null;S.filt=null;rList();$('pays').querySelector(`[data-pay="${D.pay}"]`)?.focus()}
  else if(D.filt){S.filt=S.filt===D.filt?null:D.filt;rList();$('brk').querySelector(`[data-filt="${D.filt}"]`)?.focus()}
  else if(D.rec){const r=S.recs.find(r=>r.id===D.rec);S.draft={...r,isNew:false,amt:String(r.amt)};go('entry')}
@@ -265,6 +375,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   S.cats=r.v;rCats();$('clist').querySelector(`[data-c=tog][data-b="${D.b}"]${D.m?`[data-m="${D.m}"]`:':not([data-m])'}`)?.focus();toast((o.on?'已停用「':'已啟用「')+o.name+'」')}
  else if(D.c)openDlg({k:D.c,b:D.b,m:D.m||null})
 });
+let qt;$('q').oninput=e=>{S.q=e.target.value;S.filt=S.pay=null;clearTimeout(qt);qt=setTimeout(()=>S.view==='list'&&S.user&&rList(),150)};
+$('qd').onchange=e=>{S.qd=e.target.value;S.filt=S.pay=null;if(S.qd)S.mon=S.qd.slice(0,7);rList()};
+$('qx').onclick=()=>{S.q=S.qd='';S.filt=S.pay=null;rList();$('q').focus()};
+$('find').onsubmit=e=>{e.preventDefault();$('q').blur()};
 $('add').onclick=()=>{S.draft=blank(S.tab);go('entry');$('amt').focus()};
 $('lout').onclick=async()=>{signOut();if(APP)return gate('已登出','login');gate('登出中…');try{await liff.init({liffId:CONFIG.LIFF_ID});liff.logout();gate('已登出','login')}catch{gate('已登出','retry')}};
 $('cadd').onclick=()=>openDlg({k:'add'});
