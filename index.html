@@ -272,7 +272,9 @@ $('form').addEventListener('input',e=>{const t=e.target,d=S.draft;
  else if(t.name==='big'){d.b=t.value;d.m=null;$('eCat').textContent='';rMid()}else if(t.name==='mid'){d.m=t.value;$('eCat').textContent=''}
  else if(t.id==='date'){d.date=t.value;$('eDate').textContent=''}else if(t.id==='amt'){d.amt=t.value;$('eAmt').textContent=''}else if(t.id==='memo')d.memo=t.value});
 
-function enter(d){S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=liff.isInClient();if(/[?&]go=add/.test(location.search)){S.draft=blank('out');S.view='entry'}render()}
+function enter(d){S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=liff.isInClient();if(/[?&]go=add/.test(location.search)){S.draft=blank('out');S.view='entry'}
+ if(location.search)history.replaceState(null,'',location.pathname);render()}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
 let prompt_;
 const inst=v=>document.querySelectorAll('.inst').forEach(b=>b.hidden=!v);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;inst(true)});

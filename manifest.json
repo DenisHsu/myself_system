@@ -1,11 +1,11 @@
 {
- "id": "./",
+ "id": "/myself_system/",
  "name": "記帳系統",
  "short_name": "記帳",
  "description": "記錄收入與支出",
  "lang": "zh-Hant",
- "start_url": "./",
- "scope": "./",
+ "start_url": "/myself_system/",
+ "scope": "/myself_system/",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#0b5d63",
@@ -33,7 +33,7 @@
  "shortcuts": [
   {
    "name": "記一筆",
-   "url": "./?go=add",
+   "url": "/myself_system/?go=add",
    "icons": [
     {
      "src": "icon-192.png",
