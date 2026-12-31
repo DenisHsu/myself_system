@@ -36,7 +36,7 @@ input:not([type=radio]){width:100%;height:48px;border:1px solid light-dark(#8d97
 </style>
 <section id="login"><div><h1>記帳系統</h1><p>登入後開始記錄收入與支出</p></div>
  <p id="load" role="status">載入中…</p><button id="lin" hidden>使用 LINE 登入</button>
- <p id="lmsg" role="alert"></p><button class="inst" hidden>安裝 APP</button></section>
+ <p id="lmsg" role="alert"></p><button class="inst" hidden>安裝 APP<small>僅限 Android</small></button></section>
 
 <style>
 header{background:var(--band);color:#fff}
@@ -52,12 +52,13 @@ nav button[aria-current=page]{background:#fff;color:#0b4a4f;font-weight:700}
 .mon b{font-size:30px;line-height:1.1;white-space:nowrap}
 .mon button{background:none;border-color:#fff6;color:#fff;width:44px;padding:0;font-size:20px}
 .sum dl{margin:0}.sum dt{font-size:14px;color:#d3e6e7}.sum dd{margin:0;font-size:24px;font-weight:700;line-height:1.25}
-.me button{flex:none}#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me button{flex:none}.inst small{display:block;font-size:13px;line-height:1.2;font-weight:400}.me .inst{line-height:1.25;padding-block:3px}
+#login .inst small{color:#d3e6e7;font-size:14px}#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:600px){#who{max-width:84px}nav{width:100%;order:3}nav button{flex:1 0 auto;padding:0 5px}.sum{gap:16px 0;justify-content:space-between}.mon{width:100%}.sum dd{font-size:20px}}
 </style>
 <header hidden>
  <div class="wrap top"><h1>記帳系統</h1>
-  <nav aria-label="主選單"><button data-view="list">列表</button><button data-view="entry">記一筆</button><button data-view="chart">圖表</button><button data-view="cats">分類管理</button></nav><div class="me"><button class="inst" hidden>安裝 APP</button><span id="who"></span><button id="lout">登出</button></div></div>
+  <nav aria-label="主選單"><button data-view="list">列表</button><button data-view="entry">記一筆</button><button data-view="chart">圖表</button><button data-view="cats">分類管理</button></nav><div class="me"><button class="inst" hidden>安裝 APP<small>僅限 Android</small></button><span id="who"></span><button id="lout">登出</button></div></div>
  <div class="wrap sum" id="sum">
   <div class="mon"><button data-mon="-1" aria-label="上個月">‹</button><b id="mon" class="num"></b><button data-mon="1" aria-label="下個月">›</button></div>
   <dl><dt>支出</dt><dd class="num" id="sOut"></dd></dl><dl><dt>收入</dt><dd class="num" id="sIn"></dd></dl><dl><dt>結餘</dt><dd class="num" id="sBal"></dd></dl>
@@ -487,7 +488,7 @@ function enter(d){const n=!APP&&pend.get();if(n)return toApp(n);S.cats=d.cats;S.
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
 let prompt_;
 const inst=v=>document.querySelectorAll('.inst').forEach(b=>b.hidden=!v);
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;inst(true)});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();if(!/Android/i.test(navigator.userAgent))return;prompt_=e;inst(true)});
 addEventListener('appinstalled',()=>{prompt_=null;inst(false)});
 document.querySelectorAll('.inst').forEach(b=>b.onclick=async()=>{
  if(prompt_){const p=prompt_;prompt_=null;p.prompt();inst(false);const c=await p.userChoice;if(c.outcome!=='accepted')toast('之後可從 Chrome 選單安裝')}
