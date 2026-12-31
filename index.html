@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>記帳系統</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b5d63">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e8eeee);--mut:light-dark(#586166,#9dabad);--rule:light-dark(#d9dedf,#2a3638);--band:light-dark(#0b5d63,#0a3f44);--teal:light-dark(#0b5d63,#6cc5c9);--soft:light-dark(#e8f1f1,#16282b);--btn:light-dark(#0b5d63,#6cc5c9);--onbtn:light-dark(#fff,#0d1416);--red:light-dark(#a8323a,#f09a9c)}
@@ -27,12 +30,13 @@ input:not([type=radio]){width:100%;height:48px;border:1px solid light-dark(#8d97
 #login{min-height:100vh;min-height:100dvh;background:var(--band);color:#fff;display:grid;align-content:center;justify-items:center;gap:32px;padding:32px 20px;text-align:center}
 #login h1{font-size:44px;line-height:1.1}#login p{margin-top:12px;color:#d3e6e7}
 #login button{display:flex;align-items:center;justify-content:center;border-radius:6px;text-decoration:none;width:min(340px,100%);min-height:56px;background:#06c755;color:#062b14;border:0;font-size:18px;font-weight:700}
+#login .inst{background:none;color:#fff;border:1px solid #fff8;font-weight:500}#login .inst:hover{background:#fff2}
 #login button:hover{background:#05b64d}#login #lmsg{color:#fff;max-width:340px;margin:0}#lmsg:empty{display:none}
 .busy .pri,.busy #next,.busy #del,.busy .lnk{opacity:.5;cursor:wait}
 </style>
 <section id="login"><div><h1>記帳系統</h1><p>登入後開始記錄收入與支出</p></div>
  <p id="load" role="status">載入中…</p><button id="lin" hidden>使用 LINE 登入</button>
- <p id="lmsg" role="alert"></p></section>
+ <p id="lmsg" role="alert"></p><button class="inst" hidden>安裝 APP</button></section>
 
 <style>
 header{background:var(--band);color:#fff}
@@ -48,11 +52,12 @@ nav button[aria-current=page]{background:#fff;color:#0b4a4f;font-weight:700}
 .mon b{font-size:30px;line-height:1.1;white-space:nowrap}
 .mon button{background:none;border-color:#fff6;color:#fff;width:44px;padding:0;font-size:20px}
 .sum dl{margin:0}.sum dt{font-size:14px;color:#d3e6e7}.sum dd{margin:0;font-size:24px;font-weight:700;line-height:1.25}
-@media(max-width:600px){nav{width:100%;order:3}nav button{flex:1;padding:0 6px}.sum{gap:16px 0;justify-content:space-between}.mon{width:100%}.sum dd{font-size:20px}}
+.me button{flex:none}#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:600px){#who{max-width:84px}nav{width:100%;order:3}nav button{flex:1;padding:0 6px}.sum{gap:16px 0;justify-content:space-between}.mon{width:100%}.sum dd{font-size:20px}}
 </style>
 <header hidden>
  <div class="wrap top"><h1>記帳系統</h1>
-  <nav aria-label="主選單"><button data-view="list">列表</button><button data-view="entry">記一筆</button><button data-view="cats">分類管理</button></nav><div class="me"><span id="who"></span><button id="lout">登出</button></div></div>
+  <nav aria-label="主選單"><button data-view="list">列表</button><button data-view="entry">記一筆</button><button data-view="cats">分類管理</button></nav><div class="me"><button class="inst" hidden>安裝 APP</button><span id="who"></span><button id="lout">登出</button></div></div>
  <div class="wrap sum" id="sum">
   <div class="mon"><button data-mon="-1" aria-label="上個月">‹</button><b id="mon" class="num"></b><button data-mon="1" aria-label="下個月">›</button></div>
   <dl><dt>支出</dt><dd class="num" id="sOut"></dd></dl><dl><dt>收入</dt><dd class="num" id="sIn"></dd></dl><dl><dt>結餘</dt><dd class="num" id="sBal"></dd></dl>
@@ -254,7 +259,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(D.c)openDlg({k:D.c,b:D.b,m:D.m||null})
 });
 $('add').onclick=()=>{S.draft=blank(S.tab);go('entry');$('amt').focus()};
-$('lout').onclick=()=>{liff.logout();signOut();gate('已登出','login')};
+$('lout').onclick=async()=>{signOut();gate('登出中…');try{await liff.init({liffId:CONFIG.LIFF_ID});liff.logout();gate('已登出','login')}catch{gate('已登出','retry')}};
 $('cadd').onclick=()=>openDlg({k:'add'});
 $('cancel').onclick=()=>{if(busy)return;S.draft=null;go('list')};
 $('next').onclick=()=>save(true);$('form').onsubmit=e=>{e.preventDefault();save()};
@@ -267,10 +272,24 @@ $('form').addEventListener('input',e=>{const t=e.target,d=S.draft;
  else if(t.name==='big'){d.b=t.value;d.m=null;$('eCat').textContent='';rMid()}else if(t.name==='mid'){d.m=t.value;$('eCat').textContent=''}
  else if(t.id==='date'){d.date=t.value;$('eDate').textContent=''}else if(t.id==='amt'){d.amt=t.value;$('eAmt').textContent=''}else if(t.id==='memo')d.memo=t.value});
 
-function enter(d){S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=liff.isInClient();render()}
+function enter(d){S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=liff.isInClient();if(/[?&]go=add/.test(location.search)){S.draft=blank('out');S.view='entry'}render()}
+let prompt_;
+const inst=v=>document.querySelectorAll('.inst').forEach(b=>b.hidden=!v);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;inst(true)});
+addEventListener('appinstalled',()=>{prompt_=null;inst(false)});
+document.querySelectorAll('.inst').forEach(b=>b.onclick=async()=>{
+ if(prompt_){const p=prompt_;prompt_=null;p.prompt();inst(false);const c=await p.userChoice;if(c.outcome!=='accepted')toast('之後可從 Chrome 選單安裝')}
+ else liff.openWindow({url:location.origin+location.pathname,external:true})});
 (async()=>{
  if(typeof CONFIG==='undefined'||/請填/.test(CONFIG.LIFF_ID+CONFIG.API_URL))return gate('尚未設定完成：請先填寫 config.js。');
  if(typeof liff==='undefined')return gate('無法載入 LINE 元件，請確認網路後再試。','retry');
+ const inLine=liff.isInClient();
+ if(inLine&&/Android/i.test(navigator.userAgent))inst(true);
+ // 在 LINE 以外（已安裝的 APP 或瀏覽器）：先用仍有效的登入，不必每次都經過 LINE
+ if(!inLine&&store.get()&&!/[?&](code|error|liff\.state)=/.test(location.search)){
+  token=store.get();
+  try{return enter(await run('boot'))}catch(e){if(!e.auth)return gate(e.message,'retry');token='';store.set('')}
+ }
  try{await liff.init({liffId:CONFIG.LIFF_ID})}catch(e){console.error(e);return gate('LINE 初始化失敗：'+e.message,'retry')}
  if(!liff.isLoggedIn())return gate('','login');
  const sub=liff.getDecodedIDToken()?.sub;
