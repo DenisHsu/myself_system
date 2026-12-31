@@ -75,6 +75,8 @@ aside h3{font-size:16px;margin-bottom:8px;padding-top:18px}
 .brk[aria-pressed=true]{background:var(--soft);border-color:var(--teal)}
 .brk span{display:flex;justify-content:space-between;font-size:15px}
 .brk i{display:block;height:8px;background:var(--rule);margin-top:4px}.brk i i{margin:0;background:var(--teal)}
+.pays{display:flex;flex-wrap:wrap;gap:8px}.pays button{font-size:15px;padding:0 14px}.pays button b{margin-left:6px;font-weight:500}
+.pays button[aria-pressed=true]{background:var(--soft);border-color:var(--teal);font-weight:700}
 .empty{padding:48px 0;text-align:center;color:var(--mut)}
 @media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr);gap:20px}}
 @media(max-width:600px){.bar>.pri{width:100%}.bar .seg{flex:1 0 100%}.bar .seg button{flex:1}}
@@ -82,6 +84,7 @@ aside h3{font-size:16px;margin-bottom:8px;padding-top:18px}
 <main class="wrap" hidden>
 <section id="list">
  <div class="bar"><div class="seg" id="tabs"><button data-tab="out">支出</button><button data-tab="in">收入</button></div><button class="pri" id="add"></button></div>
+ <div class="pays" id="pays" role="group" aria-label="依付款方式篩選"></div>
  <div class="cols"><div id="recs"></div><aside><h3 id="brkT"></h3><div id="brk"></div></aside></div>
 </section>
 
@@ -106,6 +109,7 @@ fieldset{border:0;margin:0;padding:0}
  <div class="seg" id="types"><button type="button" data-type="out">支出</button><button type="button" data-type="in">收入</button></div>
  <div class="f"><label for="date">日期</label><div class="row"><input type="date" id="date"><button type="button" data-ago="0">今天</button><button type="button" data-ago="1">昨天</button></div><p class="err" id="eDate" role="alert"></p></div>
  <div class="f"><label for="amt">金額（元）</label><input id="amt" inputmode="numeric" autocomplete="off" placeholder="0"><p class="err" id="eAmt" role="alert"></p></div>
+ <fieldset class="f"><legend id="payL">付款方式</legend><div class="chips" id="payC"></div><p class="err" id="ePay" role="alert"></p></fieldset>
  <fieldset class="f"><legend>大類別</legend><div class="chips" id="bigs"></div></fieldset>
  <fieldset class="f"><legend>中類別</legend><div class="chips" id="mids"></div><p class="err" id="eCat" role="alert"></p></fieldset>
  <div class="f"><label for="memo">備註</label><input id="memo" autocomplete="off" maxlength="100" placeholder="可不填"></div>
@@ -146,13 +150,13 @@ dialog::backdrop{background:#0008}
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
-const nt=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US'),name={out:'支出',in:'收入'};
+const nt=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US'),name={out:'支出',in:'收入'},PAYS=['現金','帳戶','信用卡'];
 const KEY='ledger-token',store={get(){try{return localStorage.getItem(KEY)||''}catch{return ''}},set(v){try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY)}catch{}}};
-const fresh=()=>({view:'list',tab:'out',ctab:'out',mon:ago(0).slice(0,7),filt:null,cats:[],recs:[],draft:null,user:null});
+const fresh=()=>({view:'list',tab:'out',ctab:'out',mon:ago(0).slice(0,7),filt:null,pay:null,cats:[],recs:[],draft:null,user:null});
 let S=fresh(),token='',busy=false,undo,tt,dlgOp;
 const newId=()=>'r_'+Date.now().toString(36)+Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>x.toString(16).padStart(2,'0')).join('');
 const big=i=>S.cats.find(c=>c.id===i),mid=(b,i)=>big(b)?.mids.find(m=>m.id===i);
-const blank=t=>({id:newId(),isNew:true,t,date:ago(0),amt:'',b:null,m:null,memo:''});
+const blank=t=>({id:newId(),isNew:true,t,date:ago(0),amt:'',b:null,m:null,memo:'',pay:t==='in'?'帳戶':'現金'});
 const press=(box,k,v)=>$(box).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===v));
 
 async function call(body){
@@ -183,10 +187,12 @@ function rList(){
  const M=S.recs.filter(r=>r.date.startsWith(S.mon)),tot=t=>M.reduce((s,r)=>s+(r.t===t?r.amt:0),0),[y,m]=S.mon.split('-');
  $('mon').textContent=y+' 年 '+ +m+' 月';$('sOut').textContent=nt(tot('out'));$('sIn').textContent=nt(tot('in'));$('sBal').textContent=nt(tot('in')-tot('out'));
  press('tabs','tab',S.tab);$('add').textContent='新增'+name[S.tab];
- const all=M.filter(r=>r.t===S.tab),R=all.filter(r=>!S.filt||r.b===S.filt).reverse().sort((a,b)=>b.date.localeCompare(a.date)),days=[...new Set(R.map(r=>r.date))];
+ const mine=M.filter(r=>r.t===S.tab),sum=L=>L.reduce((s,r)=>s+r.amt,0);
+ $('pays').innerHTML=mine.length?[null,...PAYS].map(p=>`<button data-pay="${p||''}" aria-pressed="${S.pay===p}">${p||'全部'}<b class="num">${nt(sum(p?mine.filter(r=>r.pay===p):mine))}</b></button>`).join(''):'';
+ const all=mine.filter(r=>!S.pay||r.pay===S.pay),R=all.filter(r=>!S.filt||r.b===S.filt).reverse().sort((a,b)=>b.date.localeCompare(a.date)),days=[...new Set(R.map(r=>r.date))];
  $('recs').innerHTML=days.map(d=>{const L=R.filter(r=>r.date===d),D=new Date(d+'T00:00');
-  return `<div class="day"><span>${D.getMonth()+1}/${D.getDate()}（${'日一二三四五六'[D.getDay()]}）${d===ago(0)?'今天':''}</span><span class="num">小計 ${nt(L.reduce((s,r)=>s+r.amt,0))}</span></div>`+L.map(r=>`<button class="rec" data-rec="${esc(r.id)}"><b>${esc(big(r.b)?.name||'未分類')}${r.m?' / '+esc(mid(r.b,r.m)?.name):''}</b><span class="num ${r.t}">${nt(r.amt)}</span>${r.memo?`<small>${esc(r.memo)}</small>`:''}</button>`).join('')}).join('')||`<p class="empty">這個月還沒有${name[S.tab]}紀錄</p>`;
- const T=tot(S.tab),B={};all.forEach(r=>B[r.b]=(B[r.b]||0)+r.amt);
+  return `<div class="day"><span>${D.getMonth()+1}/${D.getDate()}（${'日一二三四五六'[D.getDay()]}）${d===ago(0)?'今天':''}</span><span class="num">小計 ${nt(L.reduce((s,r)=>s+r.amt,0))}</span></div>`+L.map(r=>`<button class="rec" data-rec="${esc(r.id)}"><b>${esc(big(r.b)?.name||'未分類')}${r.m?' / '+esc(mid(r.b,r.m)?.name):''}</b><span class="num ${r.t}">${nt(r.amt)}</span>${r.pay||r.memo?`<small>${esc([r.pay,r.memo].filter(Boolean).join('・'))}</small>`:''}</button>`).join('')}).join('')||`<p class="empty">這個月${S.pay?'沒有符合的':'還沒有'}${name[S.tab]}紀錄</p>`;
+ const T=sum(all),B={};all.forEach(r=>B[r.b]=(B[r.b]||0)+r.amt);
  $('brkT').textContent=T?name[S.tab]+'分類（點選可篩選）':'';
  $('brk').innerHTML=Object.entries(B).sort((a,b)=>b[1]-a[1]).map(([b,a])=>`<button class="brk" data-filt="${esc(b)}" aria-pressed="${S.filt===b}"><span>${esc(big(b)?.name||'未分類')}<b class="num">${nt(a)}</b></span><i><i style="width:${a/T*100}%"></i></i></button>`).join('');
 }
@@ -194,7 +200,9 @@ function rEntry(){
  const d=S.draft||=blank(S.tab);
  $('eT').textContent=(d.isNew?'新增':'修改')+name[d.t];press('types','type',d.t);
  $('date').value=d.date;$('amt').value=d.amt;$('memo').value=d.memo;$('del').hidden=!!d.isNew;$('next').hidden=!d.isNew;
- for(const e of ['eDate','eAmt','eCat'])$(e).textContent='';
+ $('payL').textContent=d.t==='in'?'收款方式':'付款方式';
+ $('payC').innerHTML=PAYS.map(p=>`<label><input type="radio" name="pay" value="${p}" ${p===d.pay?'checked':''}><span>${p}</span></label>`).join('');
+ for(const e of ['eDate','eAmt','ePay','eCat'])$(e).textContent='';
  rBig();
 }
 const chips=(n,L,sel)=>L.map(c=>`<label><input type="radio" name="${n}" value="${esc(c.id)}" ${c.id===sel?'checked':''}><span>${esc(c.name)}${c.on?'':'（已停用）'}</span></label>`).join('');
@@ -212,10 +220,11 @@ async function save(again){
  const d=S.draft,a=+String(d.amt).replace(/[,\s$]/g,''),B=big(d.b);
  $('eDate').textContent=d.date?'':'請選擇日期';
  $('eAmt').textContent=Number.isInteger(a)&&a>0?'':'請輸入大於 0 的整數金額';
+ $('ePay').textContent=d.pay?'':'請選擇'+$('payL').textContent;
  $('eCat').textContent=!B?'請選擇分類':!d.m&&B.mids.some(m=>m.on)?'請選擇中類別':'';
- if($('eDate').textContent||$('eAmt').textContent||$('eCat').textContent){($('eDate').textContent?$('date'):$('eAmt').textContent?$('amt'):$('bigs').querySelector('input'))?.focus();return}
+ if($('eDate').textContent||$('eAmt').textContent||$('ePay').textContent||$('eCat').textContent){($('eDate').textContent?$('date'):$('eAmt').textContent?$('amt'):$('ePay').textContent?$('payC').querySelector('input'):$('bigs').querySelector('input'))?.focus();return}
  const r=await work('recSave',{...d,amt:a,memo:d.memo.trim()});if(!r||r.e)return;
- put(r.v);S.tab=r.v.t;S.mon=r.v.date.slice(0,7);S.filt=null;S.draft=again?{...blank(r.v.t),date:r.v.date}:null;
+ put(r.v);S.tab=r.v.t;S.mon=r.v.date.slice(0,7);S.filt=S.pay=null;S.draft=again?{...blank(r.v.t),date:r.v.date,pay:r.v.pay}:null;
  go(again?'entry':'list');if(again)$('amt').focus();toast('已儲存'+name[r.v.t]+' '+nt(r.v.amt));
 }
 function openDlg(op){dlgOp=op;const {b,m,k}=op,B=b&&big(b);
@@ -232,11 +241,12 @@ $('dform').onsubmit=async e=>{e.preventDefault();
 $('dX').onclick=()=>$('dlg').close();
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||busy)return;const D=b.dataset;
  if(D.view){if(D.view==='entry'&&(S.view!=='entry'||!S.draft?.isNew))S.draft=blank(S.tab);go(D.view)}
- else if(D.tab){S.tab=D.tab;S.filt=null;rList()}
+ else if(D.tab){S.tab=D.tab;S.filt=S.pay=null;rList()}
  else if(D.mon){const [y,m]=S.mon.split('-');S.mon=iso(new Date(+y,+m-1+ +D.mon,1)).slice(0,7);S.filt=null;rList()}
+ else if(D.pay!==undefined){S.pay=D.pay||null;S.filt=null;rList();$('pays').querySelector(`[data-pay="${D.pay}"]`)?.focus()}
  else if(D.filt){S.filt=S.filt===D.filt?null:D.filt;rList();$('brk').querySelector(`[data-filt="${D.filt}"]`)?.focus()}
  else if(D.rec){const r=S.recs.find(r=>r.id===D.rec);S.draft={...r,isNew:false,amt:String(r.amt)};go('entry')}
- else if(D.type){if(S.draft.t!==D.type){Object.assign(S.draft,{t:D.type,b:null,m:null});rEntry()}}
+ else if(D.type){if(S.draft.t!==D.type){Object.assign(S.draft,{t:D.type,b:null,m:null,pay:S.draft.isNew?blank(D.type).pay:S.draft.pay});rEntry()}}
  else if(D.ago){S.draft.date=$('date').value=ago(+D.ago)}
  else if(D.ctab){S.ctab=D.ctab;rCats()}
  else if(D.c==='tog'){const o=D.m?mid(D.b,D.m):big(D.b),r=await work('catToggle',{id:o.id,on:!o.on});if(!r||r.e)return;
@@ -253,7 +263,8 @@ $('del').onclick=async()=>{const r=S.recs.find(x=>x.id===S.draft.id),w=await wor
  toast('已刪除這筆紀錄',async()=>{const u=await work('recSave',{...r,isNew:true});if(u&&!u.e){put(u.v);render();toast('已復原')}})};
 $('tU').onclick=()=>{$('toast').hidden=true;undo?.()};
 $('form').addEventListener('input',e=>{const t=e.target,d=S.draft;
- if(t.name==='big'){d.b=t.value;d.m=null;$('eCat').textContent='';rMid()}else if(t.name==='mid'){d.m=t.value;$('eCat').textContent=''}
+ if(t.name==='pay'){d.pay=t.value;$('ePay').textContent=''}
+ else if(t.name==='big'){d.b=t.value;d.m=null;$('eCat').textContent='';rMid()}else if(t.name==='mid'){d.m=t.value;$('eCat').textContent=''}
  else if(t.id==='date'){d.date=t.value;$('eDate').textContent=''}else if(t.id==='amt'){d.amt=t.value;$('eAmt').textContent=''}else if(t.id==='memo')d.memo=t.value});
 
 function enter(d){S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=liff.isInClient();render()}
