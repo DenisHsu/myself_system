@@ -88,11 +88,11 @@ aside h3{font-size:16px;margin-bottom:8px;padding-top:18px}
 .pays button[aria-pressed=true]{background:var(--soft);border-color:var(--teal);font-weight:700}
 .empty{padding:48px 0;text-align:center;color:var(--mut)}
 @media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr);gap:20px}}
-@media(max-width:600px){.bar>.pri{width:100%}.bar .seg{flex:1 0 100%}.bar .seg button{flex:1}.find .fd{flex:0 0 152px;order:1}.find .fd input{padding:0 8px}.find .fq{flex:1 1 150px}.find button{order:2;flex:1 0 100%;height:44px}}
+@media(max-width:600px){.bar>.pri,#invB{flex:1 1 130px}.bar .seg{flex:1 0 100%}.bar .seg button{flex:1}.find .fd{flex:0 0 152px;order:1}.find .fd input{padding:0 8px}.find .fq{flex:1 1 150px}.find button{order:2;flex:1 0 100%;height:44px}}
 </style>
 <main class="wrap" hidden>
 <section id="list">
- <div class="bar"><div class="seg" id="tabs"><button data-tab="out">支出</button><button data-tab="in">收入</button></div><button class="pri" id="add"></button></div>
+ <div class="bar"><div class="seg" id="tabs"><button data-tab="out">支出</button><button data-tab="in">收入</button></div><button id="invB" data-view="inv">電子發票</button><button class="pri" id="add"></button></div>
  <form class="find" id="find" role="search"><label class="fd">日期<input type="date" id="qd"></label><label class="fq">搜尋分類或備註<input type="search" id="q" autocomplete="off" enterkeyhint="search" maxlength="40" placeholder="例如：加油"></label><button type="button" id="qx" hidden>清除搜尋</button></form>
  <div class="pays" id="pays" role="group" aria-label="依付款方式篩選"></div>
  <p id="found" role="status" hidden></p>
@@ -176,6 +176,31 @@ dialog::backdrop{background:#0008}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 20px;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);min-height:48px}
 #toast button{background:none;border:0;text-decoration:underline;font-weight:700;padding:0 8px;flex:none}
 </style>
+<style>
+#inv h2{margin-bottom:6px}#inv .box{max-width:640px}#inv ol{padding-left:22px;margin:12px 0}#inv li{margin:4px 0}
+.err2{color:var(--red);font-weight:700;margin:10px 0}
+.iv{border:1px solid var(--rule);border-radius:8px;padding:14px;margin-top:14px;max-width:720px}
+.iv .h{display:flex;justify-content:space-between;gap:12px;font-size:18px;font-weight:700}.iv p{font-size:15px;color:var(--mut);overflow-wrap:anywhere}
+.iv .dup{background:var(--soft);color:var(--ink);border-radius:6px;padding:8px 12px;margin-top:10px}
+.iv .pick{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;margin:12px 0}
+.iv select{height:48px;width:100%;border:1px solid light-dark(#8d979a,#5d6c6f);border-radius:6px;background:var(--bg);padding:0 8px}
+.iv select.need{border-color:var(--red)}
+#ivAct{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#ivKeyBox summary,#ivCsv summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--teal);text-decoration:underline}
+</style>
+<section id="inv" hidden>
+ <h2>電子發票</h2><p class="hint" id="ivS"></p><p class="err2" id="ivE" role="alert" hidden></p>
+ <div id="ivAct"><button data-iv="sync">立即更新</button><button data-iv="all" class="pri"></button><button data-view="list">回列表</button></div>
+ <div id="ivL"></div>
+ <details id="ivKeyBox" class="box"><summary id="ivKT"></summary>
+  <ol><li>打開「發票存摺」APP，到「個人設定 → 隱私與通知 → 我的金鑰」。</li><li>建立一把有效期限 180 天的金鑰，按複製。金鑰只會顯示一次。</li><li>貼到下面，按「連接」。</li></ol>
+  <form id="ivF" autocomplete="off" novalidate><div class="f"><label for="ivK">金鑰</label><input id="ivK" type="password" autocomplete="off" spellcheck="false" placeholder="inv_ 開頭"></div>
+  <div class="f"><label for="ivD">從哪一天的發票開始匯入</label><input id="ivD" type="date"></div><p class="err" id="ivKE" role="alert"></p>
+  <div class="act"><button class="pri">連接</button><button type="button" data-iv="off" id="ivOff">中斷連接</button></div></form>
+  <p class="hint" style="margin-top:12px">金鑰只能讀取發票，不能修改或捐贈。它會存在系統後端，不會再顯示出來。</p></details>
+ <details id="ivCsv" class="box"><summary>改用財政部 CSV 檔匯入</summary><p class="hint" id="ivCsvT">選擇財政部寄來的「消費發票彙整」CSV 檔。重複的發票會自動略過。</p><input type="file" id="ivFile" accept=".csv,text/csv,text/plain" aria-label="選擇 CSV 檔" style="padding:10px"></details>
+</section>
+
 <section id="cats" hidden>
  <div class="bar"><div class="seg" id="ctabs"><button data-ctab="out">支出分類</button><button data-ctab="in">收入分類</button></div><button class="pri" id="cadd">新增分類</button></div>
  <p class="hint" style="margin-bottom:16px">停用的分類不會出現在記帳畫面，過去的紀錄仍會保留。</p>
@@ -197,7 +222,7 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
 const nt=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US'),name={out:'支出',in:'收入'},PAYS=['現金','帳戶','信用卡'];
 const KEY='ledger-token',store={get(){try{return localStorage.getItem(KEY)||''}catch{return ''}},set(v){try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY)}catch{}}};
-const fresh=()=>({view:'list',tab:'out',ctab:'out',mon:ago(0).slice(0,7),filt:null,pay:null,q:'',qd:'',sel:null,span:'m',cats:[],recs:[],draft:null,user:null});
+const fresh=()=>({view:'list',tab:'out',ctab:'out',mon:ago(0).slice(0,7),filt:null,pay:null,q:'',qd:'',sel:null,span:'m',inv:null,pick:{},cats:[],recs:[],draft:null,user:null});
 let S=fresh(),token='',busy=false,undo,tt,dlgOp;
 const newId=()=>'r_'+Date.now().toString(36)+Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>x.toString(16).padStart(2,'0')).join('');
 const big=i=>S.cats.find(c=>c.id===i),mid=(b,i)=>big(b)?.mids.find(m=>m.id===i);
@@ -230,10 +255,10 @@ $('lin').onclick=()=>{if(gateMode==='login'&&APP)location.href='ledgerapp://sign
 function render(){
  $('login').hidden=!!S.user;document.querySelector('header').hidden=document.querySelector('main').hidden=!S.user;
  if(!S.user)return;$('who').textContent=S.user;
- for(const v of ['list','entry','chart','cats'])$(v).hidden=S.view!==v;
+ for(const v of ['list','entry','chart','cats','inv'])$(v).hidden=S.view!==v;
  document.querySelectorAll('nav button').forEach(b=>b.dataset.view===S.view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  $('sum').hidden=S.view!=='list'&&S.view!=='chart';
- ({list:rList,entry:rEntry,chart:rChart,cats:rCats})[S.view]();
+ ({list:rList,entry:rEntry,chart:rChart,cats:rCats,inv:rInv})[S.view]();
 }
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase(),RX=c=>c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 // 模糊搜尋：以空白分開的每個詞都要符合；字與字中間最多可隔 3 個字，例如「機油」找得到「機車加油」
@@ -247,7 +272,7 @@ function rList(){
  const M=rSum(),on=!!(S.q.trim()||S.qd),hit=finder(S.q),pool=on?S.recs.filter(r=>(!S.qd||r.date===S.qd)&&hit(r)):M;
  $('q').value!==S.q&&($('q').value=S.q);$('qd').value=S.qd;$('qx').hidden=!on;
  for(const b of $('tabs').children)b.textContent=name[b.dataset.tab]+(on?`（${pool.filter(r=>r.t===b.dataset.tab).length}）`:'');
- press('tabs','tab',S.tab);$('add').textContent='新增'+name[S.tab];
+ press('tabs','tab',S.tab);$('add').textContent='新增'+name[S.tab];$('invB').textContent='電子發票'+(S.inv?.list.length?`（${S.inv.list.length}）`:'');
  const mine=pool.filter(r=>r.t===S.tab),sum=L=>L.reduce((s,r)=>s+r.amt,0);
  $('pays').innerHTML=mine.length?[null,...PAYS].map(p=>`<button data-pay="${p||''}" aria-pressed="${S.pay===p}">${p||'全部'}<b class="num">${nt(sum(p?mine.filter(r=>r.pay===p):mine))}</b></button>`).join(''):'';
  const all=mine.filter(r=>!S.pay||r.pay===S.pay),R=all.filter(r=>!S.filt||r.b===S.filt).reverse().sort((a,b)=>b.date.localeCompare(a.date)),days=[...new Set(R.map(r=>r.date))];
@@ -270,6 +295,69 @@ function rEntry(){
 const chips=(n,L,sel)=>L.map(c=>`<label><input type="radio" name="${n}" value="${esc(c.id)}" ${c.id===sel?'checked':''}><span>${esc(c.name)}${c.on?'':'（已停用）'}</span></label>`).join('');
 function rBig(){const d=S.draft,L=S.cats.filter(c=>c.t===d.t&&(c.on||c.id===d.b));$('bigs').innerHTML=chips('big',L,d.b)||'<p class="hint">沒有可用的分類，請先到分類管理新增。</p>';rMid()}
 function rMid(){const d=S.draft,B=big(d.b);$('mids').innerHTML=B?chips('mid',B.mids.filter(m=>m.on||m.id===d.m),d.m)||'<p class="hint">這個大類別沒有中類別，可直接儲存。</p>':'<p class="hint">請先選擇大類別</p>'}
+/* 電子發票 */
+async function loadInv(){
+ try{S.inv=await run('invGet');if(S.view==='list')rList();else if(S.view==='inv')rInv();
+  if(S.inv.key&&Date.now()-S.inv.last>216e5){S.inv=await run('invSync');if(S.view==='list')rList();else if(S.view==='inv'&&!ivDirty())rInv()}
+ }catch(e){console.error(e)}}
+const ivDirty=()=>$('ivL').contains(document.activeElement)&&document.activeElement.tagName==='SELECT';
+const near=(a,b)=>Math.abs(new Date(a)-new Date(b))<=864e5;
+// 依同一家店上次的紀錄猜；沒有的話，看以前的備註有沒有出現在店名裡
+function ivGuess(v){
+ const p=S.pick[v.no];if(p)return p;
+ let r=S.recs.find(r=>r.id===S.inv.shops[v.shop]);
+ if(!r){const n=norm(v.shop);r=[...S.recs].reverse().find(r=>{const m=norm(r.memo).replace(/（.*$/,'').trim();return r.t==='out'&&m.length>1&&n.includes(m)})}
+ const B=r&&big(r.b);
+ return S.pick[v.no]=B&&B.on?{c:r.b+'|'+(r.m&&mid(r.b,r.m)?.on?r.m:''),pay:r.pay}:{c:'',pay:''}}
+const ivDup=v=>S.recs.find(r=>r.t==='out'&&r.amt===v.amt&&!r.id.startsWith('i_')&&near(r.date,v.date));
+const ivMemo=v=>(v.shop+(v.items?`（${v.items}）`:'')).slice(0,100);
+const ivOK=v=>{const p=ivGuess(v);return p.c&&p.pay};
+function rInv(){
+ const I=S.inv;if(!I){$('ivS').textContent='載入中…';$('ivAct').hidden=true;return}
+ $('ivAct').hidden=false;
+ const L=[...I.list].sort((a,b)=>b.date.localeCompare(a.date)||a.no.localeCompare(b.no)),D=Object.fromEntries(L.map(v=>[v.no,ivDup(v)])),ok=L.filter(v=>!D[v.no]&&ivOK(v));
+ $('ivS').textContent=(I.key?`已連接發票存摺，上次檢查：${new Date(I.last).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}。打開系統時會自動檢查新發票。`:'連接「發票存摺」後，載具裡的發票會自動出現在這裡。')+(L.length?` 有 ${L.length} 張待確認。`:'');
+ $('ivE').hidden=!I.err;$('ivE').textContent=I.err;
+ const Q=k=>document.querySelector(`[data-iv="${k}"]`);
+ Q('sync').hidden=!I.key;Q('all').hidden=ok.length<2;Q('all').textContent=`一次記帳 ${ok.length} 張`;$('ivOff').hidden=!I.key;
+ $('ivKT').textContent=I.key?'更換金鑰或中斷連接':'連接發票存摺';if(!I.key||I.err)$('ivKeyBox').open=true;
+ if(!$('ivD').value){const l=S.recs.reduce((m,r)=>r.date>m?r.date:m,ago(30));$('ivD').value=l<ago(0)?l:ago(0)}
+ $('ivFile').hidden=APP;if(APP)$('ivCsvT').textContent='APP 裡不能選檔案，請用手機或電腦的瀏覽器打開記帳系統再匯入。';
+ const opt=S.cats.filter(c=>c.t==='out'&&c.on).map(c=>{const m=c.mids.filter(m=>m.on);return m.length?`<optgroup label="${esc(c.name)}">${m.map(x=>`<option value="${esc(c.id+'|'+x.id)}">${esc(c.name)} / ${esc(x.name)}</option>`).join('')}</optgroup>`:`<option value="${esc(c.id)}|">${esc(c.name)}</option>`}).join('');
+ $('ivL').innerHTML=L.map(v=>{const d=D[v.no],n=esc(v.no),W=new Date(v.date+'T00:00');
+  return `<article class="iv" data-no="${n}"><div class="h"><span>${W.getMonth()+1}/${W.getDate()}　${esc(v.shop)}</span><span class="num out">${nt(v.amt)}</span></div>${v.items?`<p>${esc(v.items)}</p>`:''}${d?`<p class="dup"><b>可能已經記過：</b>${esc(d.date.slice(5).replace('-','/'))} ${esc(big(d.b)?.name||'')}${d.m?' / '+esc(mid(d.b,d.m)?.name):''}${d.memo?'・'+esc(d.memo):''}，金額相同</p>`:''}
+  <div class="pick"><select data-f="c" aria-label="分類"><option value="">選擇分類</option>${opt}</select><select data-f="pay" aria-label="付款方式"><option value="">付款方式</option>${PAYS.map(p=>`<option>${p}</option>`).join('')}</select></div>
+  <div class="row"><button data-iv="skip" class="${d?'pri':''}">${d?'已記過，略過':'略過'}</button><button data-iv="one" class="${d?'':'pri'}">${d?'仍要記帳':'記帳'}</button></div></article>`}).join('')||(I.key?'<p class="empty">沒有待確認的發票</p>':'');
+ for(const a of $('ivL').children){const p=ivGuess(L.find(v=>v.no===a.dataset.no));if(!a.children.length)continue;for(const f of ['c','pay']){const s=a.querySelector(`[data-f=${f}]`);if(s){s.value=p[f];if(s.selectedIndex<0){s.value='';p[f]=''}}}}
+}
+$('ivL').addEventListener('change',e=>{const a=e.target.closest('.iv'),f=e.target.dataset.f;if(!f)return;const v=S.inv.list.find(x=>x.no===a.dataset.no);
+ S.pick[v.no]={...ivGuess(v),[f]:e.target.value};e.target.classList.remove('need');
+ const n=S.inv.list.filter(x=>!ivDup(x)&&ivOK(x)).length,b=document.querySelector('[data-iv=all]');b.hidden=n<2;b.textContent=`一次記帳 ${n} 張`});
+async function ivClick(k,b){
+ const I=S.inv,v=I.list.find(x=>x.no===b.closest('.iv')?.dataset.no),item=v=>{const [B,m]=ivGuess(v).c.split('|');return {no:v.no,b:B,m:m||null,pay:ivGuess(v).pay,memo:ivMemo(v)}};
+ if(k==='sync'||k==='off'){if(k==='sync')toast('正在檢查發票…');const r=await work(k==='sync'?'invSync':'invKeyDel',{force:true});if(r?.v){const o=I.list.length;S.inv=r.v;rInv();toast(k==='off'?'已中斷連接':r.v.err?r.v.err:r.v.list.length>o?`新增 ${r.v.list.length-o} 張發票`:'沒有新的發票')}return}
+ if(k==='skip'){const r=await work('invSkip',{nos:[v.no]});if(!r||r.e)return;I.list=I.list.filter(x=>x!==v);rInv();
+  toast('已略過 '+v.shop,async()=>{const u=await work('invSkip',{nos:[v.no],undo:true});if(u&&!u.e){I.list.push(v);rInv();toast('已復原')}});return}
+ let L;
+ if(k==='one'){const p=ivGuess(v),a=b.closest('.iv');for(const f of ['c','pay'])a.querySelector(`[data-f=${f}]`).classList.toggle('need',!p[f]);if(!p.c||!p.pay)return toast('請先選擇'+(p.c?'付款方式':'分類'));L=[v]}
+ else L=I.list.filter(x=>!ivDup(x)&&ivOK(x)).slice(0,200);
+ const r=await work('invDone',{list:L.map(item)});if(!r||r.e)return;
+ r.v.recs.forEach(put);const done=new Set(r.v.nos);L.forEach(x=>{if(done.has(x.no))I.shops[x.shop]='i_'+x.no});I.list=I.list.filter(x=>!done.has(x.no));
+ I.list.forEach(x=>{if(!ivOK(x))delete S.pick[x.no]});rInv();toast(`已記帳 ${done.size} 張發票`)}
+$('ivF').onsubmit=async e=>{e.preventDefault();$('ivKE').textContent='';toast('正在連接發票存摺，可能要等幾秒…');
+ const r=await work('invKey',{key:$('ivK').value.trim(),since:$('ivD').value});if(!r)return;
+ if(r.e){$('toast').hidden=true;$('ivKE').textContent=r.e.message;return}
+ $('ivK').value='';S.inv=r.v;$('ivKeyBox').open=false;rInv();scrollTo(0,0);toast(`已連接，找到 ${r.v.list.length} 張待確認發票`)};
+$('ivFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ const buf=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{t=new TextDecoder('big5').decode(buf)}
+ const M={},it={};
+ for(const line of t.split(/\r?\n/)){const c=line.replace(/^\uFEFF/,'').split('|').map(x=>x.trim()),i=c.findIndex(x=>/^[A-Z]{2}\d{8}$/.test(x));if(i<0)continue;
+  if(c[0]==='M'){const d=c.findIndex(x=>/^20\d{6}$/.test(x));if(d<0||/作廢/.test(line))continue;
+   const s=c[d+2],a=i>d?c[i+1]:[...c].reverse().find(x=>/^\d+(\.\d+)?$/.test(x));M[c[i]]={no:c[i],date:c[d].replace(/(....)(..)(..)/,'$1-$2-$3'),shop:s,amt:Math.round(+a)}}
+  else if(c[0]==='D')(it[c[i]]||=[]).push(c[i+2]||'')}
+ const list=Object.values(M).map(x=>({...x,items:(it[x.no]||[]).filter(Boolean).join('、')}));
+ if(!list.length)return toast('看不懂這個檔案，請選擇財政部寄來的 CSV 檔。');
+ const r=await work('invAdd',{list});if(!r||r.e)return;S.inv=r.v;rInv();toast(`匯入 ${r.v.added} 張，${list.length-r.v.added} 張已經有了`)};
 /* 圖表：顏色依「所有紀錄的總額」固定分配給前 7 個大類別，換月份也不會變色；其餘合併成「其餘分類」 */
 let LN=null;
 function rChart(){
@@ -359,6 +447,7 @@ $('dform').onsubmit=async e=>{e.preventDefault();
  S.cats=r.v;$('dlg').close();rCats();toast('已儲存分類')};
 $('dX').onclick=()=>$('dlg').close();
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||busy)return;const D=b.dataset;
+ if(D.iv)return ivClick(D.iv,b);
  if(D.view){if(D.view==='entry'&&(S.view!=='entry'||!S.draft?.isNew))S.draft=blank(S.tab);go(D.view)}
  else if(D.tab){S.tab=D.tab;S.filt=S.pay=null;rList()}
  else if(D.mon){const [y,m]=S.mon.split('-');S.mon=iso(new Date(+y,+m-1+ +D.mon,1)).slice(0,7);S.filt=null;S.view==='chart'?rChart():(S.q=S.qd='',rList())}
@@ -394,7 +483,7 @@ $('form').addEventListener('input',e=>{const t=e.target,d=S.draft;
  else if(t.id==='date'){d.date=t.value;$('eDate').textContent=''}else if(t.id==='amt'){d.amt=t.value;$('eAmt').textContent=''}else if(t.id==='memo')d.memo=t.value});
 
 function enter(d){const n=!APP&&pend.get();if(n)return toApp(n);S.cats=d.cats;S.recs=d.recs;S.user=d.name||'使用者';$('lout').hidden=!APP&&liff.isInClient();if(/[?&]go=add/.test(location.search)){S.draft=blank('out');S.view='entry'}
- if(location.search)history.replaceState(null,'',location.pathname);render()}
+ if(location.search)history.replaceState(null,'',location.pathname);render();loadInv()}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.error(e));
 let prompt_;
 const inst=v=>document.querySelectorAll('.inst').forEach(b=>b.hidden=!v);
